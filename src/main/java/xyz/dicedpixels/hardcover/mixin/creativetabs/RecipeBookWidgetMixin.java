@@ -150,12 +150,12 @@ abstract class RecipeBookWidgetMixin<T extends AbstractRecipeScreenHandler> impl
     private void hardcover$onUpDownButtonsClicked(Click click, boolean doubled, CallbackInfoReturnable<Boolean> callbackInfoReturnable) {
         if (CreativeTabs.isCraftingScreen()) {
             if (Configs.creativeTabs.getValue()) {
-                if (hardcover$downButton.mouseClicked(click, doubled)) {
+                if (hardcover$upButton.mouseClicked(click, doubled)) {
                     hardcover$decrementTabPartition();
                     callbackInfoReturnable.setReturnValue(true);
                 }
 
-                if (hardcover$upButton.mouseClicked(click, doubled)) {
+                if (hardcover$downButton.mouseClicked(click, doubled)) {
                     hardcover$incrementTabPartition();
                     callbackInfoReturnable.setReturnValue(true);
                 }
@@ -254,8 +254,8 @@ abstract class RecipeBookWidgetMixin<T extends AbstractRecipeScreenHandler> impl
         }
 
         hardcover$downButton.setY(hardcover$getDownButtonY(y));
-        hardcover$downButton.visible = hardcover$currentTabPartition > 0;
-        hardcover$upButton.visible = hardcover$currentTabPartition < hardcover$tabPartitions.size() - 1;
+        hardcover$downButton.visible = hardcover$currentTabPartition < hardcover$tabPartitions.size() - 1;
+        hardcover$upButton.visible = hardcover$currentTabPartition > 0;
     }
 
     @Shadow
