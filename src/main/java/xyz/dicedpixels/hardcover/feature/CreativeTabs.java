@@ -1,5 +1,6 @@
 package xyz.dicedpixels.hardcover.feature;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -29,7 +30,49 @@ public final class CreativeTabs {
     public static Collection<CreativeTabsCategory> getItemGroupCategories() {
         var list = new ArrayList<>(itemGroupCategoryMap.values());
 
-        list.sort(Comparator.comparing(category -> category.getName().getString()));
+        // sort by name
+//        list.sort(Comparator.comparing(category -> {
+//            if (category.itemGroup.getType() == Type.SEARCH) return "";  // make sure the search tab comes first
+//            return category.getName().getString();
+//        }));
+        // sort by tab order
+        Class<?> cls = ItemGroup.class;
+        Field _pageField = null;
+        try {
+            //noinspection JavaReflectionMemberAccess
+            _pageField = cls.getDeclaredField("page");
+            _pageField.setAccessible(true);
+        } catch (NoSuchFieldException e) {
+            log.error("Page field not found:", e);
+        }
+        final Field pageField = _pageField;
+
+        list.sort(Comparator.comparing(category -> category, (leftCat, rightCat) -> {
+            var leftGroup = leftCat.itemGroup;
+            var rightGroup = rightCat.itemGroup;
+            if (leftGroup.getType() != rightGroup.getType()) {
+                if (leftGroup.getType() == Type.SEARCH) return -1;
+                if (rightGroup.getType() == Type.SEARCH) return 1;
+            }
+
+            try {
+                var leftPage = (int) pageField.get(leftGroup);
+                var rightPage = (int) pageField.get(rightGroup);
+                if (leftPage != rightPage) {
+                    return leftPage - rightPage;
+                }
+            } catch (NullPointerException | IllegalAccessException e) {
+                // log.error("Couldn't get page:", e);
+                // pass
+            }
+
+            if (leftGroup.getRow() != rightGroup.getRow()) {
+                if (leftGroup.getRow() == ItemGroup.Row.TOP) return -1;
+                if (rightGroup.getRow() == ItemGroup.Row.TOP) return 1;
+            }
+            return leftGroup.getColumn() - rightGroup.getColumn();
+        }));
+
         return list;
     }
 
@@ -43,6 +86,7 @@ public final class CreativeTabs {
         ItemGroups.updateDisplayContext(FeatureFlags.FEATURE_MANAGER.getFeatureSet(), false, world.getRegistryManager());
 
         var context = SlotDisplayContexts.createParameters(world);
+        ItemGroup searchGroup = null;
 
         for (var entry : Registries.ITEM_GROUP.getEntrySet()) {
             if (entry.getKey() == ItemGroups.OPERATOR) {
@@ -51,7 +95,10 @@ public final class CreativeTabs {
 
             var group = entry.getValue();
 
-            if (group.getType() == Type.CATEGORY) {
+            if (group.getType() == Type.SEARCH) {
+                itemGroupCategoryMap.put(group, CreativeTabsCategory.of(group));
+                searchGroup = group;
+            } else if (group.getType() == Type.CATEGORY) {
                 itemGroupCategoryMap.put(group, CreativeTabsCategory.of(group));
 
                 for (var item : group.getSearchTabStacks()) {
@@ -65,6 +112,7 @@ public final class CreativeTabs {
             var group = ((ItemGroupProvider) item).hardcover$getItemGroup();
 
             categoryRecipeResultMap.computeIfAbsent(itemGroupCategoryMap.get(group), key -> new ArrayList<>()).add(resultCollection);
+            categoryRecipeResultMap.computeIfAbsent(itemGroupCategoryMap.get(searchGroup), key -> new ArrayList<>()).add(resultCollection);
         }
     }
 
